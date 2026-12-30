@@ -1,5 +1,0 @@
-/**
- * フックのエクスポート
- */
-
-export * from './useAlarm';
