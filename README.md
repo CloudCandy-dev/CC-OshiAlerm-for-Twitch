@@ -3,8 +3,9 @@
 推しの Twitch 配信開始をアラーム音で知らせる Windows 常駐アプリです。
 旧版（Tauri + React / WebView）の仕様と画面デザインを、WebView を使わない Rust + Slint で作り直しました。
 
-## インストール
+## ダウンロード
 [Ver:2.0.0](https://github.com/CloudCandy-dev/CC-OshiAlerm-for-Twitch/releases/tag/2.0.0)
+CC-OshiAlerm.zipをダウンロードして解凍してください。
 
 ## ビルド
 
