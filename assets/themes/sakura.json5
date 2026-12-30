@@ -1,0 +1,25 @@
+{
+  // 追加テーマのサンプル。このファイルをコピーして色を変えると独自テーマを作れます
+  "name": "Sakura",
+  "displayName": "さくら",
+  "dark": false,
+  "colors": {
+    "primary": "#EC4899",
+    "primaryLight": "#FCE7F3",
+    "primaryDark": "#BE185D",
+    "background": "#FFF7FB",
+    "surface": "#FFFFFF",
+    "surfaceHover": "#FDF2F8",
+    "border": "#FBCFE8",
+    "borderLight": "#FCE7F3",
+    "text": "#3B0A24",
+    "textSecondary": "#86677A",
+    "textOnPrimary": "#FFFFFF",
+    "success": "#10B981",
+    "error": "#EF4444",
+    "warning": "#F59E0B",
+    "shadow": "rgba(236, 72, 153, 0.12)",
+    "muted": "#F5EEF2",
+    "overlay": "rgba(59, 10, 36, 0.35)"
+  }
+}

@@ -1,0 +1,351 @@
+// メイン画面
+import { ScrollView } from "std-widgets.slint";
+import { Theme, I18n, Icons } from "theme.slint";
+import { AppButton, ButtonKind, IconButton, Icon, Tip } from "widgets.slint";
+import { SettingsPanel, Draft, ChannelRow } from "settings.slint";
+
+export { Theme, I18n, Draft, ChannelRow, Tip }
+
+export struct StreamerRow {
+    login: string,
+    name: string,
+    live: bool,
+    title: string,
+    info: string,
+    enabled: bool,
+    not-found: bool,
+}
+
+component Badge inherits Rectangle {
+    in property <string> text;
+    in property <color> fg;
+    in property <color> bg;
+    height: 22px;
+    width: bt.preferred-width + 18px;
+    border-radius: 11px;
+    background: root.bg;
+    bt := Text {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        color: root.fg;
+        font-size: Theme.font-xs;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component StreamerItem inherits Rectangle {
+    in property <StreamerRow> item;
+    callback open();
+
+    background: ta.has-hover ? Theme.surface-hover : Theme.surface;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.primary : Theme.border-light;
+    border-radius: Theme.radius-md;
+    clip: true;
+    opacity: root.item.enabled ? 1.0 : 0.55;
+    animate background, border-color { duration: 200ms; }
+
+    if root.item.live: Rectangle {
+        x: 0;
+        y: 0;
+        width: 4px;
+        height: parent.height;
+        background: Theme.success;
+    }
+
+    HorizontalLayout {
+        padding: 14px;
+        padding-left: 16px;
+        spacing: 12px;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 3px;
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 5px;
+                        background: root.item.live ? Theme.success.with-alpha(0.25) : transparent;
+                        Rectangle {
+                            x: 1px;
+                            y: 1px;
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: root.item.live ? Theme.success : Theme.text-secondary;
+                        }
+                    }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.item.name;
+                    font-size: Theme.font-base;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+            }
+            if root.item.live && root.item.title != "": Text {
+                text: root.item.title;
+                font-size: Theme.font-xs;
+                color: Theme.text-secondary;
+                overflow: elide;
+            }
+            if root.item.live && root.item.info != "": Text {
+                text: root.item.info;
+                font-size: Theme.font-xs;
+                color: Theme.primary-dark;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            if root.item.not-found: Badge { text: I18n.t("not_found"); fg: Theme.error; bg: Theme.error.with-alpha(0.12); }
+            if !root.item.not-found && !root.item.enabled: Badge { text: I18n.t("disabled"); fg: Theme.text-secondary; bg: Theme.muted; }
+            if !root.item.not-found && root.item.enabled && root.item.live: Badge { text: I18n.t("streaming"); fg: Theme.primary; bg: Theme.primary-light; }
+            if !root.item.not-found && root.item.enabled && !root.item.live: Badge { text: I18n.t("offline"); fg: Theme.text-secondary; bg: Theme.muted; }
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+}
+
+component AlarmControls inherits Rectangle {
+    in property <string> message;
+    callback stop();
+
+    height: 56px;
+    background: Theme.primary-light;
+    border-width: 2px;
+    border-color: Theme.primary;
+    border-radius: Theme.radius-lg;
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 10px;
+        spacing: 10px;
+        Rectangle {
+            width: 24px;
+            Icon {
+                y: (parent.height - self.height) / 2 - abs(sin(animation-tick() / 1000ms * 180deg)) * 5px;
+                size: 24px;
+                commands: Icons.bell;
+                color: Theme.primary-dark;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.message;
+            font-weight: 600;
+            font-size: Theme.font-sm;
+            color: Theme.primary-dark;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            AppButton {
+                kind: ButtonKind.danger;
+                text: I18n.t("stop_alarm");
+                clicked => { root.stop(); }
+            }
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    in property <[StreamerRow]> streamers;
+    in property <bool> alarm-active;
+    in property <string> alarm-text;
+    in property <string> status-text;
+    in property <int> status-kind; // 0: 正常 1: 警告 2: エラー 3: 停止中
+    in property <string> last-check;
+    in property <bool> paused;
+    in property <bool> on-top;
+    in-out property <bool> settings-open;
+
+    callback open-settings();
+    callback stop-alarm();
+    callback check-now();
+    callback toggle-pause();
+    callback open-stream(string);
+    callback status-clicked();
+
+    title: I18n.t("app_title");
+    icon: @image-url("../assets/icons/128x128.png");
+    min-width: 420px;
+    min-height: 480px;
+    preferred-width: 560px;
+    preferred-height: 680px;
+    background: Theme.background;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.font-base;
+    always-on-top: root.on-top;
+
+    VerticalLayout {
+        Rectangle {
+            height: 60px;
+            background: Theme.surface;
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 14px;
+                spacing: 4px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: I18n.t("app_title");
+                    font-size: Theme.font-xl;
+                    font-weight: 600;
+                    color: Theme.primary;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    IconButton { commands: Icons.refresh; tooltip: I18n.t("tray_check_now"); clicked => { root.check-now(); } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    IconButton { commands: root.paused ? Icons.play : Icons.pause; active: root.paused; tooltip: root.paused ? I18n.t("resume_monitoring") : I18n.t("tray_pause"); clicked => { root.toggle-pause(); } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    IconButton { commands: Icons.gear; tooltip: I18n.t("settings_title"); clicked => { root.open-settings(); } }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.border; }
+
+        VerticalLayout {
+            vertical-stretch: 1;
+            if root.streamers.length == 0: VerticalLayout {
+                vertical-stretch: 1;
+                alignment: center;
+                padding: 20px;
+                spacing: 12px;
+                Text {
+                    text: I18n.t("no_streamers");
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-sm;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    AppButton {
+                        kind: ButtonKind.outline;
+                        text: I18n.t("add_streamer");
+                        clicked => {
+                            Draft.tab = 2;
+                            root.open-settings();
+                        }
+                    }
+                }
+            }
+
+            if root.streamers.length > 0: sv := ScrollView {
+                vertical-stretch: 1;
+                content-width: self.visible-width;
+                content-height: list.preferred-height;
+                list := VerticalLayout {
+                    width: sv.visible-width;
+                    height: self.preferred-height;
+                    padding: 16px;
+                    spacing: 8px;
+                    alignment: start;
+                    for s in root.streamers: StreamerItem {
+                        item: s;
+                        open => { root.open-stream(s.login); }
+                    }
+                }
+            }
+        }
+
+        Rectangle { height: 1px; background: Theme.border; }
+        Rectangle {
+            background: Theme.surface;
+            VerticalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                if root.alarm-active: AlarmControls {
+                    message: root.alarm-text;
+                    stop => { root.stop-alarm(); }
+                }
+                if !root.alarm-active: Rectangle {
+                  height: 28px;
+                  HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: root.status-kind == 0 ? Theme.success : root.status-kind == 1 ? Theme.warning : root.status-kind == 2 ? Theme.error : Theme.text-secondary;
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.status-text;
+                        font-size: Theme.font-xs;
+                        color: root.status-kind == 2 ? Theme.error : Theme.text-secondary;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.last-check;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                        vertical-alignment: center;
+                    }
+                  }
+                  TouchArea {
+                    mouse-cursor: root.status-kind == 1 || root.status-kind == 2 ? pointer : default;
+                    clicked => { root.status-clicked(); }
+                  }
+                }
+            }
+        }
+    }
+
+    if root.settings-open: SettingsPanel {
+        width: root.width;
+        height: root.height;
+    }
+    // ツールチップ（最前面）
+    if Tip.visible: tip := Rectangle {
+        property <length> max-w: min(300px, root.width - 24px);
+        width: min(max-w, tip-text.preferred-width + 24px);
+        height: tip-text.preferred-height + 16px;
+        x: max(8px, min(root.width - self.width - 8px, Tip.x - 8px));
+        y: Tip.y + Tip.anchor-height + 6px + self.height > root.height - 8px
+            ? Tip.y - self.height - 6px
+            : Tip.y + Tip.anchor-height + 6px;
+        background: Theme.text;
+        border-radius: Theme.radius-md;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: #00000040;
+        tip-text := Text {
+            x: 12px;
+            y: 8px;
+            width: parent.width - 24px;
+            text: Tip.text;
+            color: Theme.surface;
+            font-size: Theme.font-xs;
+            wrap: word-wrap;
+        }
+    }
+}

@@ -1,0 +1,627 @@
+// 共通 UI 部品
+import { Theme, I18n, Icons } from "theme.slint";
+
+export enum ButtonKind { primary, outline, danger, ghost }
+
+// ホバー時のツールチップ（MainWindow の最前面に 1 つだけ描画する）
+export global Tip {
+    in-out property <string> text;
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <length> anchor-height;
+    in-out property <bool> visible;
+}
+
+// ホバーでツールチップを出す TouchArea
+export component TipArea inherits TouchArea {
+    in property <string> tip;
+    changed has-hover => {
+        if (self.has-hover && root.tip != "") {
+            Tip.text = root.tip;
+            Tip.x = self.absolute-position.x;
+            Tip.y = self.absolute-position.y;
+            Tip.anchor-height = self.height;
+            Tip.visible = true;
+        } else if (Tip.text == root.tip) {
+            Tip.visible = false;
+        }
+    }
+    pointer-event(e) => {
+        if (e.kind == PointerEventKind.down) {
+            Tip.visible = false;
+        }
+    }
+}
+
+export component Icon {
+    in property <string> commands;
+    in property <color> color: Theme.text-secondary;
+    in property <length> size: 20px;
+    width: root.size;
+    height: root.size;
+    Path {
+        width: 100%;
+        height: 100%;
+        commands: root.commands;
+        stroke: root.color;
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        fill: transparent;
+        viewbox-width: 24;
+        viewbox-height: 24;
+    }
+}
+
+export component AppButton inherits Rectangle {
+    in property <string> text;
+    in property <ButtonKind> kind: ButtonKind.primary;
+    in property <bool> enabled: true;
+    in property <bool> compact: false;
+    callback clicked();
+
+    min-width: txt.preferred-width + (root.compact ? 20px : 36px);
+    height: root.compact ? 28px : 36px;
+    border-radius: Theme.radius-md;
+    opacity: root.enabled ? 1.0 : 0.55;
+    border-width: root.kind == ButtonKind.outline ? 1px : 0px;
+    border-color: Theme.primary;
+    background: root.kind == ButtonKind.primary ? (ta.has-hover && root.enabled ? Theme.primary-dark : Theme.primary)
+        : root.kind == ButtonKind.danger ? (ta.has-hover && root.enabled ? #DC2626 : Theme.error)
+        : (ta.has-hover && root.enabled ? Theme.primary-light : transparent);
+    animate background { duration: 150ms; }
+
+    txt := Text {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        font-size: root.compact ? Theme.font-xs : Theme.font-sm;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        color: root.kind == ButtonKind.primary || root.kind == ButtonKind.danger ? Theme.text-on-primary
+            : root.kind == ButtonKind.ghost ? Theme.text-secondary : Theme.primary;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> commands;
+    in property <bool> danger: false;
+    in property <bool> active: false;
+    in property <length> icon-size: 20px;
+    in property <string> tooltip;
+    callback clicked();
+
+    width: 36px;
+    height: 36px;
+    border-radius: Theme.radius-md;
+    background: ta.has-hover || root.active ? (root.danger ? #EF44441F : Theme.primary-light) : transparent;
+    animate background { duration: 150ms; }
+
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: root.icon-size;
+        commands: root.commands;
+        color: ta.has-hover || root.active ? (root.danger ? Theme.error : Theme.primary) : Theme.text-secondary;
+    }
+
+    ta := TipArea {
+        tip: root.tooltip;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 説明をホバーで表示する ⓘ アイコン
+export component InfoIcon inherits Rectangle {
+    in property <string> text;
+    width: 16px;
+    height: 16px;
+    Icon {
+        size: 16px;
+        commands: Icons.info;
+        color: ta.has-hover ? Theme.primary : Theme.text-secondary.with-alpha(0.7);
+    }
+    ta := TipArea { tip: root.text; }
+}
+
+// 「詳細設定」の折りたたみ見出し
+export component Expander inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> expanded;
+    height: 36px;
+    border-radius: Theme.radius-md;
+    background: ta.has-hover ? Theme.surface-hover : transparent;
+    HorizontalLayout {
+        padding-left: 4px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                size: 16px;
+                commands: root.expanded ? Icons.chevron-down : Icons.chevron-right;
+                color: Theme.primary;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: Theme.primary;
+            font-size: Theme.font-sm;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.expanded = !root.expanded; }
+    }
+}
+
+export component SubTitle inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.font-xs;
+    font-weight: 600;
+}
+
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? Theme.primary : Theme.border-light.darker(0.15);
+    opacity: root.enabled ? 1.0 : 0.5;
+    animate background { duration: 150ms; }
+
+    Rectangle {
+        width: 20px;
+        height: 20px;
+        y: 2px;
+        x: root.checked ? root.width - 22px : 2px;
+        border-radius: 10px;
+        background: #FFFFFF;
+        drop-shadow-blur: 2px;
+        drop-shadow-color: #00000033;
+        animate x { duration: 150ms; easing: ease-out; }
+    }
+
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+export component CheckBox inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+
+    min-height: 24px;
+    min-width: lay.preferred-width;
+    opacity: root.enabled ? 1.0 : 0.5;
+
+    lay := HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: Theme.radius-sm;
+                border-width: root.checked ? 0px : 1.5px;
+                border-color: ta.has-hover ? Theme.primary : Theme.border;
+                background: root.checked ? Theme.primary : Theme.surface;
+                if root.checked: Icon {
+                    x: 2px;
+                    y: 2px;
+                    size: 14px;
+                    commands: Icons.check;
+                    color: Theme.text-on-primary;
+                }
+            }
+        }
+
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.font-sm;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+export component TextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> password: false;
+    in property <bool> read-only: false;
+    callback accepted(string);
+    callback edited(string);
+
+    min-width: 80px;
+    height: 34px;
+    border-radius: Theme.radius-md;
+    clip: true;
+    background: root.read-only ? Theme.surface-hover : Theme.surface;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.primary : Theme.border;
+
+    if root.text == "" && !input.has-focus: Text {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.placeholder;
+        color: Theme.text-secondary;
+        font-size: Theme.font-sm;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        input := TextInput {
+            text <=> root.text;
+            color: Theme.text;
+            font-size: Theme.font-sm;
+            vertical-alignment: center;
+            single-line: true;
+            read-only: root.read-only;
+            input-type: root.password ? InputType.password : InputType.text;
+            selection-background-color: Theme.primary-light;
+            selection-foreground-color: Theme.text;
+            accepted => { root.accepted(self.text); }
+            edited => { root.edited(self.text); }
+        }
+    }
+}
+
+// − [値] ＋ 形式の数値入力
+export component NumberField inherits Rectangle {
+    in-out property <int> value;
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    in property <int> step: 1;
+    in property <string> suffix;
+    callback changed-value(int);
+
+    function apply(v: int) {
+        root.value = max(root.minimum, min(root.maximum, v));
+        ti.text = root.value;
+        root.changed-value(root.value);
+    }
+
+    changed value => {
+        if (!ti.has-focus) {
+            ti.text = root.value;
+        }
+    }
+
+    width: 136px;
+    height: 34px;
+    border-radius: Theme.radius-md;
+    clip: true;
+    background: Theme.surface;
+    border-width: ti.has-focus ? 2px : 1px;
+    border-color: ti.has-focus ? Theme.primary : Theme.border;
+
+    HorizontalLayout {
+        Rectangle {
+            width: 30px;
+            background: tm.has-hover ? Theme.primary-light : transparent;
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                size: 14px;
+                commands: Icons.minus;
+                color: Theme.primary;
+            }
+            tm := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.apply(root.value - root.step); }
+            }
+        }
+
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            ti := TextInput {
+                horizontal-stretch: 1;
+                text: root.value;
+                color: Theme.text;
+                font-size: Theme.font-sm;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                single-line: true;
+                input-type: InputType.number;
+                edited => {
+                    if (self.text.is-float()) {
+                        root.value = max(root.minimum, min(root.maximum, round(self.text.to-float())));
+                        root.changed-value(root.value);
+                    }
+                }
+                accepted => { self.text = root.value; }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        self.text = root.value;
+                    }
+                }
+            }
+            Text {
+                text: root.suffix;
+                color: Theme.text-secondary;
+                font-size: Theme.font-xs;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle {
+            width: 30px;
+            background: tp.has-hover ? Theme.primary-light : transparent;
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                size: 14px;
+                commands: Icons.plus;
+                color: Theme.primary;
+            }
+            tp := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.apply(root.value + root.step); }
+            }
+        }
+    }
+}
+
+export component Dropdown inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index;
+    callback selected(int);
+
+    min-width: 160px;
+    height: 34px;
+    border-radius: Theme.radius-md;
+    background: ta.has-hover ? Theme.surface-hover : Theme.surface;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.primary : Theme.border;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 6px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.current-index >= 0 && root.current-index < root.model.length ? root.model[root.current-index] : "";
+            color: Theme.text;
+            font-size: Theme.font-sm;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                size: 16px;
+                commands: Icons.chevron-down;
+                color: Theme.text-secondary;
+            }
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: root.model.length * 32px + 10px;
+        Rectangle {
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+            border-radius: Theme.radius-md;
+            drop-shadow-blur: 8px;
+            drop-shadow-color: Theme.shadow;
+            VerticalLayout {
+                padding: 5px;
+                for item[i] in root.model: Rectangle {
+                    height: 32px;
+                    border-radius: 6px;
+                    background: i == root.current-index ? Theme.primary-light : (ita.has-hover ? Theme.surface-hover : transparent);
+                    Text {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        height: parent.height;
+                        text: item;
+                        color: i == root.current-index ? Theme.primary-dark : Theme.text;
+                        font-weight: i == root.current-index ? 600 : 400;
+                        font-size: Theme.font-sm;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    ita := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.current-index = i;
+                            root.selected(i);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ラジオボタン相当のセグメント切り替え
+export component Segmented inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index;
+    callback selected(int);
+
+    height: 34px;
+    border-radius: Theme.radius-md;
+    background: Theme.surface-hover;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for item[i] in root.model: Rectangle {
+            horizontal-stretch: 1;
+            min-width: st.preferred-width + 20px;
+            border-radius: 6px;
+            background: i == root.current-index ? Theme.primary : (sta.has-hover ? Theme.primary-light : transparent);
+            animate background { duration: 150ms; }
+            st := Text {
+                width: 100%;
+                height: 100%;
+                text: item;
+                color: i == root.current-index ? Theme.text-on-primary : Theme.text-secondary;
+                font-weight: i == root.current-index ? 600 : 400;
+                font-size: Theme.font-xs + 1px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            sta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.current-index = i;
+                    root.selected(i);
+                }
+            }
+        }
+    }
+}
+
+export component Slider inherits Rectangle {
+    in-out property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    callback changed-value(float);
+
+    function set-from(px: length) {
+        root.value = round(max(root.minimum, min(root.maximum, root.minimum + (px - 9px) / max(1px, root.width - 18px) * (root.maximum - root.minimum))));
+        root.changed-value(root.value);
+    }
+
+    height: 24px;
+    min-width: 140px;
+
+    Rectangle {
+        y: (root.height - 6px) / 2;
+        width: root.width;
+        height: 6px;
+        border-radius: 3px;
+        background: Theme.primary-light;
+    }
+
+    Rectangle {
+        x: 0;
+        y: (root.height - 6px) / 2;
+        height: 6px;
+        width: (root.value - root.minimum) / (root.maximum - root.minimum) * (root.width - 18px) + 9px;
+        border-radius: 3px;
+        background: Theme.primary;
+    }
+
+    Rectangle {
+        width: 18px;
+        height: 18px;
+        y: (root.height - 18px) / 2;
+        x: (root.value - root.minimum) / (root.maximum - root.minimum) * (root.width - 18px);
+        border-radius: 9px;
+        background: #FFFFFF;
+        border-width: 2px;
+        border-color: ta.pressed || ta.has-hover ? Theme.primary-dark : Theme.primary;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.set-from(self.mouse-x);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.set-from(self.mouse-x);
+            }
+        }
+    }
+}
+
+// 設定画面の 1 行（ラベル + ⓘ + 右側にコントロール）
+export component SettingRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> tip;
+    spacing: 12px;
+    min-height: 34px;
+
+    HorizontalLayout {
+        horizontal-stretch: 1;
+        spacing: 6px;
+        alignment: start;
+        Text {
+            text: root.label;
+            color: Theme.text;
+            font-size: Theme.font-sm;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        if root.tip != "": VerticalLayout {
+            alignment: center;
+            InfoIcon { text: root.tip; }
+        }
+    }
+
+    @children
+}
+
+export component GroupTitle inherits VerticalLayout {
+    in property <string> text;
+    padding-top: 6px;
+    spacing: 6px;
+    Text {
+        text: root.text;
+        color: Theme.text;
+        font-size: Theme.font-base;
+        font-weight: 600;
+    }
+    Rectangle {
+        height: 2px;
+        background: Theme.primary-light;
+    }
+}
+
+export component Hint inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.font-xs;
+    wrap: word-wrap;
+}

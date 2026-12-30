@@ -1,0 +1,25 @@
+{
+  // ライトテーマ（既定）
+  "name": "Light",
+  "displayName": "ライト",
+  "dark": false,
+  "colors": {
+    "primary": "#00B8D4",
+    "primaryLight": "#E0F7FA",
+    "primaryDark": "#0097A7",
+    "background": "#F5FBFD",
+    "surface": "#FFFFFF",
+    "surfaceHover": "#F0F9FC",
+    "border": "#B2EBF2",
+    "borderLight": "#E0F7FA",
+    "text": "#1A1A2E",
+    "textSecondary": "#64748B",
+    "textOnPrimary": "#FFFFFF",
+    "success": "#10B981",
+    "error": "#EF4444",
+    "warning": "#F59E0B",
+    "shadow": "rgba(0, 184, 212, 0.1)",
+    "muted": "#F1F5F9",
+    "overlay": "rgba(15, 23, 42, 0.4)"
+  }
+}

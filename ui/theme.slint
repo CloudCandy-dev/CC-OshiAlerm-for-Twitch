@@ -1,0 +1,61 @@
+// テーマ・多言語・アイコンの共通定義
+// 色は Rust 側 (theme.rs) から themes/*.json5 の内容で上書きされる
+
+export global Theme {
+    in-out property <color> primary: #00B8D4;
+    in-out property <color> primary-light: #E0F7FA;
+    in-out property <color> primary-dark: #0097A7;
+    in-out property <color> background: #F5FBFD;
+    in-out property <color> surface: #FFFFFF;
+    in-out property <color> surface-hover: #F0F9FC;
+    in-out property <color> border: #B2EBF2;
+    in-out property <color> border-light: #E0F7FA;
+    in-out property <color> text: #1A1A2E;
+    in-out property <color> text-secondary: #64748B;
+    in-out property <color> text-on-primary: #FFFFFF;
+    in-out property <color> success: #10B981;
+    in-out property <color> error: #EF4444;
+    in-out property <color> warning: #F59E0B;
+    in-out property <color> shadow: #00B8D41A;
+    in-out property <color> muted: #F1F5F9;
+    in-out property <color> overlay: #0F172A66;
+    in-out property <string> font-family: "Yu Gothic UI";
+
+    out property <length> font-xs: 12px;
+    out property <length> font-sm: 14px;
+    out property <length> font-base: 15px;
+    out property <length> font-lg: 18px;
+    out property <length> font-xl: 20px;
+    out property <length> radius-sm: 4px;
+    out property <length> radius-md: 8px;
+    out property <length> radius-lg: 12px;
+}
+
+// 言語ファイルの文字列を引く。rev が変わると全バインディングが再評価される
+export global I18n {
+    in-out property <int> rev: 0;
+    pure callback tr(string, int) -> string;
+    public pure function t(key: string) -> string {
+        return root.tr(key, root.rev);
+    }
+}
+
+// 24x24 viewBox のストロークアイコン
+export global Icons {
+    out property <string> gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z";
+    out property <string> refresh: "M21 12a9 9 0 1 1-2.64-6.36 M21 3v6h-6";
+    out property <string> pause: "M9 5v14 M15 5v14";
+    out property <string> play: "M7 4l12 8-12 8z";
+    out property <string> close: "M18 6L6 18 M6 6l12 12";
+    out property <string> bell: "M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9 M13.73 21a2 2 0 0 1-3.46 0";
+    out property <string> chevron-down: "M6 9l6 6 6-6";
+    out property <string> chevron-up: "M18 15l-6-6-6 6";
+    out property <string> chevron-right: "M9 18l6-6-6-6";
+    out property <string> info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16v-4 M12 8h.01";
+    out property <string> check: "M20 6L9 17l-5-5";
+    out property <string> stop: "M7 7h10v10H7z";
+    out property <string> trash: "M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6";
+    out property <string> minus: "M5 12h14";
+    out property <string> plus: "M12 5v14 M5 12h14";
+    out property <string> user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z";
+}

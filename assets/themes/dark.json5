@@ -1,0 +1,25 @@
+{
+  // ダークテーマ
+  "name": "Dark",
+  "displayName": "ダーク",
+  "dark": true,
+  "colors": {
+    "primary": "#00B8D4",
+    "primaryLight": "#164E63",
+    "primaryDark": "#22D3EE",
+    "background": "#0F172A",
+    "surface": "#1E293B",
+    "surfaceHover": "#273449",
+    "border": "#334155",
+    "borderLight": "#3B4A60",
+    "text": "#F1F5F9",
+    "textSecondary": "#94A3B8",
+    "textOnPrimary": "#FFFFFF",
+    "success": "#10B981",
+    "error": "#EF4444",
+    "warning": "#F59E0B",
+    "shadow": "rgba(0, 0, 0, 0.3)",
+    "muted": "#334155",
+    "overlay": "rgba(0, 0, 0, 0.55)"
+  }
+}

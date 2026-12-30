@@ -1,0 +1,725 @@
+// 設定画面（モーダル）
+// 編集中の値は Draft に保持し、「保存」で Rust 側が検証・反映する
+import { ScrollView } from "std-widgets.slint";
+import { Theme, I18n, Icons } from "theme.slint";
+import { AppButton, ButtonKind, IconButton, Toggle, CheckBox, TextField, NumberField, Dropdown, Segmented, Slider, SettingRow, Hint, Icon, InfoIcon, Expander, SubTitle, Tip } from "widgets.slint";
+
+export struct ChannelRow {
+    login: string,
+    display-name: string,
+    enabled: bool,
+    priority: int,
+    alarm: bool,
+    browser: bool,
+    toast: bool,
+    url: string,
+    sound: string,
+    expanded: bool,
+}
+
+export global Draft {
+    in-out property <int> tab: 0;
+    in-out property <bool> show-advanced: false;
+    in-out property <string> error;
+
+    // 一般
+    in-out property <[string]> languages;
+    in-out property <int> language-index;
+    in-out property <[string]> themes;
+    in-out property <int> theme-index;
+    in-out property <[string]> scales;
+    in-out property <int> scale-index;
+    in-out property <bool> auto-start;
+    in-out property <bool> start-minimized;
+    in-out property <bool> close-to-tray;
+    in-out property <bool> always-on-top;
+
+    // アラーム
+    in-out property <bool> alarm-enabled;
+    in-out property <string> alarm-sound;
+    in-out property <float> volume;
+    in-out property <int> alarm-duration;
+    in-out property <bool> alarm-loop;
+    in-out property <int> fade-in;
+    in-out property <int> alarm-mode;
+    in-out property <bool> quiet-enabled;
+    in-out property <string> quiet-start;
+    in-out property <string> quiet-end;
+    in-out property <bool> toast-enabled;
+    in-out property <bool> testing;
+
+    // 監視
+    in-out property <bool> monitor-enabled;
+    in-out property <int> interval;
+    in-out property <bool> alert-on-startup;
+    in-out property <int> grace;
+
+    // 配信者
+    in-out property <[ChannelRow]> channels;
+    in-out property <string> new-channel;
+    in-out property <string> channel-message;
+    in-out property <bool> importing;
+
+    // Twitch 連携
+    in-out property <int> auth-mode;
+    in-out property <int> login-method;
+    in-out property <string> client-id;
+    in-out property <string> client-secret;
+    in-out property <bool> logged-in;
+    in-out property <string> account-name;
+    in-out property <bool> login-busy;
+    in-out property <string> device-code;
+    in-out property <string> device-url;
+    in-out property <string> account-message;
+    in-out property <bool> account-message-error;
+    in-out property <string> redirect-uri;
+
+    // 詳細
+    in-out property <[string]> log-levels;
+    in-out property <int> log-level-index;
+    in-out property <string> data-dir;
+    in-out property <string> version;
+
+    callback language-changed(int);
+    callback theme-changed(int);
+    callback pick-sound();
+    callback reset-sound();
+    callback test-sound();
+    callback add-channel(string);
+    callback remove-channel(int);
+    callback channel-bool(int, string, bool);
+    callback channel-int(int, string, int);
+    callback channel-text(int, string, string);
+    callback pick-channel-sound(int);
+    callback login();
+    callback logout();
+    callback cancel-login();
+    callback import-follows();
+    callback test-connection();
+    callback open-data-dir();
+    callback open-log-dir();
+    callback open-url(string);
+    callback save();
+    callback cancel();
+}
+
+component TabItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    height: 44px;
+    background: root.active || ta.has-hover ? Theme.primary-light : transparent;
+    Rectangle {
+        x: 0;
+        width: 3px;
+        background: root.active ? Theme.primary : transparent;
+    }
+    Text {
+        x: 18px;
+        width: parent.width - 24px;
+        height: 100%;
+        text: root.text;
+        font-size: Theme.font-sm;
+        font-weight: root.active ? 600 : 400;
+        color: root.active || ta.has-hover ? Theme.primary : Theme.text-secondary;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 詳細設定の見出し（各タブ下部、クリックで折りたたみ）
+component AdvancedHeader inherits VerticalLayout {
+    spacing: 8px;
+    padding-top: 6px;
+    Rectangle { height: 1px; background: Theme.border-light; }
+    Expander {
+        text: I18n.t("advanced_settings");
+        expanded <=> Draft.show-advanced;
+    }
+}
+
+component GeneralPane inherits VerticalLayout {
+    spacing: 12px;
+    SettingRow {
+        label: I18n.t("language");
+        Dropdown {
+            width: 180px;
+            model: Draft.languages;
+            current-index <=> Draft.language-index;
+            selected(i) => { Draft.language-changed(i); }
+        }
+    }
+    SettingRow {
+        label: I18n.t("theme");
+        Dropdown {
+            width: 180px;
+            model: Draft.themes;
+            current-index <=> Draft.theme-index;
+            selected(i) => { Draft.theme-changed(i); }
+        }
+    }
+    SettingRow {
+        label: I18n.t("auto_start");
+        Toggle { checked <=> Draft.auto-start; }
+    }
+    SettingRow {
+        label: I18n.t("close_to_tray");
+        tip: I18n.t("close_to_tray_hint");
+        Toggle { checked <=> Draft.close-to-tray; }
+    }
+
+    AdvancedHeader { }
+    if Draft.show-advanced: VerticalLayout {
+        spacing: 12px;
+        padding-left: 4px;
+        SubTitle { text: I18n.t("group_display"); }
+        SettingRow {
+            label: I18n.t("ui_scale");
+            tip: I18n.t("ui_scale_hint");
+            Dropdown {
+                width: 140px;
+                model: Draft.scales;
+                current-index <=> Draft.scale-index;
+            }
+        }
+        SettingRow {
+            label: I18n.t("always_on_top");
+            Toggle { checked <=> Draft.always-on-top; }
+        }
+        SettingRow {
+            label: I18n.t("start_minimized");
+            tip: I18n.t("start_minimized_hint");
+            Toggle { checked <=> Draft.start-minimized; }
+        }
+
+        SubTitle { text: I18n.t("monitoring_settings"); }
+        SettingRow {
+            label: I18n.t("monitor_enabled");
+            Toggle { checked <=> Draft.monitor-enabled; }
+        }
+        SettingRow {
+            label: I18n.t("check_interval");
+            tip: I18n.t("check_interval_hint");
+            NumberField { value <=> Draft.interval; minimum: 30; maximum: 3600; step: 10; suffix: I18n.t("unit_sec"); }
+        }
+        SettingRow {
+            label: I18n.t("alert_on_startup");
+            tip: I18n.t("alert_on_startup_hint");
+            Toggle { checked <=> Draft.alert-on-startup; }
+        }
+        SettingRow {
+            label: I18n.t("reconnect_grace");
+            tip: I18n.t("reconnect_grace_hint");
+            NumberField { value <=> Draft.grace; minimum: 0; maximum: 120; suffix: I18n.t("unit_min"); }
+        }
+
+        SubTitle { text: I18n.t("group_other"); }
+        SettingRow {
+            label: I18n.t("log_level");
+            Dropdown { width: 140px; model: Draft.log-levels; current-index <=> Draft.log-level-index; }
+        }
+        SettingRow {
+            label: I18n.t("data_dir");
+            tip: Draft.data-dir + "\n\n" + I18n.t("custom_files_hint");
+            AppButton { kind: ButtonKind.outline; compact: true; text: I18n.t("open_folder"); clicked => { Draft.open-data-dir(); } }
+        }
+        SettingRow {
+            label: I18n.t("log_folder");
+            AppButton { kind: ButtonKind.outline; compact: true; text: I18n.t("open_folder"); clicked => { Draft.open-log-dir(); } }
+        }
+        Text {
+            text: I18n.t("app_title") + "  v" + Draft.version;
+            color: Theme.text-secondary;
+            font-size: Theme.font-xs;
+        }
+    }
+}
+
+component AlarmPane inherits VerticalLayout {
+    spacing: 12px;
+    VerticalLayout {
+        spacing: 6px;
+        Text { text: I18n.t("alarm_sound"); color: Theme.text; font-size: Theme.font-sm; }
+        HorizontalLayout {
+            spacing: 6px;
+            TextField { horizontal-stretch: 1; read-only: true; text: Draft.alarm-sound; }
+            AppButton { kind: ButtonKind.outline; text: I18n.t("select_file"); clicked => { Draft.pick-sound(); } }
+            IconButton {
+                commands: Draft.testing ? Icons.stop : Icons.play;
+                active: Draft.testing;
+                tooltip: Draft.testing ? I18n.t("stop_test") : I18n.t("test_sound");
+                clicked => { Draft.test-sound(); }
+            }
+            IconButton {
+                commands: Icons.close;
+                icon-size: 16px;
+                tooltip: I18n.t("reset");
+                clicked => { Draft.reset-sound(); }
+            }
+        }
+    }
+    SettingRow {
+        label: I18n.t("volume");
+        HorizontalLayout {
+            spacing: 10px;
+            Slider { width: 150px; value <=> Draft.volume; }
+            Text {
+                min-width: 40px;
+                text: round(Draft.volume) + "%";
+                color: Theme.text-secondary;
+                font-size: Theme.font-sm;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+            }
+        }
+    }
+    SettingRow {
+        label: I18n.t("alarm_duration");
+        tip: I18n.t("alarm_duration_hint");
+        NumberField { value <=> Draft.alarm-duration; minimum: 0; maximum: 180; suffix: I18n.t("unit_min"); }
+    }
+    SettingRow {
+        label: I18n.t("toast_enabled");
+        tip: I18n.t("toast_hint");
+        Toggle { checked <=> Draft.toast-enabled; }
+    }
+
+    AdvancedHeader { }
+    if Draft.show-advanced: VerticalLayout {
+        spacing: 12px;
+        padding-left: 4px;
+        SettingRow {
+            label: I18n.t("alarm_enabled");
+            tip: I18n.t("alarm_enabled_hint");
+            Toggle { checked <=> Draft.alarm-enabled; }
+        }
+        SettingRow {
+            label: I18n.t("alarm_loop");
+            Toggle { checked <=> Draft.alarm-loop; }
+        }
+        SettingRow {
+            label: I18n.t("fade_in");
+            tip: I18n.t("fade_in_hint");
+            NumberField { value <=> Draft.fade-in; minimum: 0; maximum: 30; suffix: I18n.t("unit_sec"); }
+        }
+        SettingRow {
+            label: I18n.t("alarm_mode");
+            tip: I18n.t("alarm_mode_hint");
+            Segmented {
+                width: 200px;
+                model: [I18n.t("alarm_all"), I18n.t("alarm_priority_only")];
+                current-index <=> Draft.alarm-mode;
+            }
+        }
+        SettingRow {
+            label: I18n.t("quiet_enabled");
+            tip: I18n.t("quiet_hint");
+            Toggle { checked <=> Draft.quiet-enabled; }
+        }
+        if Draft.quiet-enabled: HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            TextField { width: 72px; text <=> Draft.quiet-start; placeholder: "23:00"; }
+            Text { text: "〜"; color: Theme.text-secondary; font-size: Theme.font-sm; vertical-alignment: center; }
+            TextField { width: 72px; text <=> Draft.quiet-end; placeholder: "07:00"; }
+        }
+    }
+}
+
+component ChannelEditor inherits Rectangle {
+    in property <ChannelRow> ch;
+    in property <int> index;
+
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: root.ch.expanded ? Theme.primary : Theme.border-light;
+    border-radius: Theme.radius-md;
+
+    VerticalLayout {
+        padding: 8px;
+        padding-left: 12px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                Toggle {
+                    checked: root.ch.enabled;
+                    toggled(v) => { Draft.channel-bool(root.index, "enabled", v); }
+                }
+            }
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                min-width: 60px;
+                spacing: 6px;
+                Text {
+                    text: root.ch.display-name != "" ? root.ch.display-name : root.ch.login;
+                    font-size: Theme.font-sm;
+                    font-weight: 600;
+                    color: root.ch.enabled ? Theme.text : Theme.text-secondary;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.ch.display-name != "" && root.ch.display-name.to-lowercase() != root.ch.login: Text {
+                    horizontal-stretch: 1;
+                    text: root.ch.login;
+                    font-size: Theme.font-xs;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            IconButton {
+                commands: root.ch.expanded ? Icons.chevron-up : Icons.chevron-down;
+                active: root.ch.expanded;
+                tooltip: I18n.t("channel_details");
+                clicked => { Draft.channel-bool(root.index, "expanded", !root.ch.expanded); }
+            }
+            IconButton {
+                commands: Icons.trash;
+                danger: true;
+                icon-size: 18px;
+                tooltip: I18n.t("delete");
+                clicked => { Draft.remove-channel(root.index); }
+            }
+        }
+
+        if root.ch.expanded: VerticalLayout {
+            spacing: 10px;
+            padding-bottom: 4px;
+            Rectangle { height: 1px; background: Theme.border-light; }
+            SettingRow {
+                label: I18n.t("priority");
+                tip: I18n.t("priority_hint");
+                NumberField {
+                    width: 110px;
+                    value: root.ch.priority;
+                    minimum: 1;
+                    maximum: 99;
+                    changed-value(v) => { Draft.channel-int(root.index, "priority", v); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                CheckBox {
+                    text: I18n.t("action_alarm");
+                    checked: root.ch.alarm;
+                    toggled(v) => { Draft.channel-bool(root.index, "alarm", v); }
+                }
+                CheckBox {
+                    text: I18n.t("action_toast");
+                    checked: root.ch.toast;
+                    toggled(v) => { Draft.channel-bool(root.index, "toast", v); }
+                }
+                CheckBox {
+                    text: I18n.t("action_browser");
+                    checked: root.ch.browser;
+                    toggled(v) => { Draft.channel-bool(root.index, "browser", v); }
+                }
+            }
+            if root.ch.browser: HorizontalLayout {
+                spacing: 6px;
+                TextField {
+                    horizontal-stretch: 1;
+                    text: root.ch.url;
+                    placeholder: "https://twitch.tv/{channel}";
+                    edited(t) => { Draft.channel-text(root.index, "url", t); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    InfoIcon { text: I18n.t("browser_url"); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                TextField {
+                    horizontal-stretch: 1;
+                    read-only: true;
+                    text: root.ch.sound == "" ? I18n.t("use_global_sound") : root.ch.sound;
+                }
+                AppButton { kind: ButtonKind.outline; compact: true; text: I18n.t("select_file"); clicked => { Draft.pick-channel-sound(root.index); } }
+                if root.ch.sound != "": IconButton {
+                    commands: Icons.close;
+                    icon-size: 16px;
+                    tooltip: I18n.t("reset");
+                    clicked => { Draft.channel-text(root.index, "sound", ""); }
+                }
+            }
+        }
+    }
+}
+
+component StreamersPane inherits VerticalLayout {
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 8px;
+        TextField {
+            horizontal-stretch: 1;
+            text <=> Draft.new-channel;
+            placeholder: I18n.t("streamer_name_placeholder");
+            accepted(t) => { Draft.add-channel(t); }
+        }
+        AppButton { text: I18n.t("add"); clicked => { Draft.add-channel(Draft.new-channel); } }
+    }
+    if Draft.channel-message != "" || Draft.logged-in: HorizontalLayout {
+        spacing: 8px;
+        Text {
+            horizontal-stretch: 1;
+            text: Draft.channel-message;
+            color: Theme.text-secondary;
+            font-size: Theme.font-xs;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        if Draft.logged-in: AppButton {
+            kind: ButtonKind.ghost;
+            compact: true;
+            enabled: !Draft.importing;
+            text: Draft.importing ? I18n.t("importing") : I18n.t("import_follows");
+            clicked => { Draft.import-follows(); }
+        }
+    }
+    if Draft.channels.length == 0: Text {
+        text: I18n.t("no_streamers");
+        color: Theme.text-secondary;
+        font-size: Theme.font-sm;
+        horizontal-alignment: center;
+    }
+    for ch[i] in Draft.channels: ChannelEditor {
+        ch: ch;
+        index: i;
+    }
+}
+
+component AccountPane inherits VerticalLayout {
+    spacing: 12px;
+
+    if Draft.auth-mode == 0: VerticalLayout {
+        spacing: 12px;
+        Rectangle {
+            background: Theme.surface-hover;
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: Theme.border-light;
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 18px;
+                        background: Draft.logged-in ? Theme.primary-light : Theme.muted;
+                        Icon {
+                            x: 8px;
+                            y: 8px;
+                            commands: Icons.user;
+                            color: Draft.logged-in ? Theme.primary : Theme.text-secondary;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: Draft.logged-in ? Draft.account-name : I18n.t("not_logged_in");
+                        font-size: Theme.font-sm;
+                        font-weight: 600;
+                        color: Theme.text;
+                    }
+                    Text {
+                        text: Draft.logged-in ? I18n.t("logged_in") : Draft.login-busy && Draft.device-code == "" ? I18n.t("login_waiting") : I18n.t("login_required");
+                        font-size: Theme.font-xs;
+                        color: Draft.logged-in ? Theme.success : Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    if Draft.logged-in: AppButton { kind: ButtonKind.outline; text: I18n.t("logout"); clicked => { Draft.logout(); } }
+                    if !Draft.logged-in && !Draft.login-busy: AppButton { text: I18n.t("login"); clicked => { Draft.login(); } }
+                    if Draft.login-busy: AppButton { kind: ButtonKind.ghost; text: I18n.t("cancel"); clicked => { Draft.cancel-login(); } }
+                }
+            }
+        }
+
+        if Draft.login-busy && Draft.device-code != "": Rectangle {
+            background: Theme.primary-light;
+            border-radius: Theme.radius-md;
+            border-width: 2px;
+            border-color: Theme.primary;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text { text: I18n.t("device_code_title"); font-size: Theme.font-sm; color: Theme.primary-dark; font-weight: 600; horizontal-alignment: center; }
+                TextInput {
+                    text: Draft.device-code;
+                    read-only: true;
+                    font-size: 26px;
+                    font-weight: 700;
+                    color: Theme.text;
+                    horizontal-alignment: center;
+                    single-line: true;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    AppButton { kind: ButtonKind.outline; compact: true; text: I18n.t("open_browser_again"); clicked => { Draft.open-url(Draft.device-url); } }
+                }
+            }
+        }
+    }
+
+    if Draft.auth-mode == 1: VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: I18n.t("client_id"); color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+            VerticalLayout { alignment: center; InfoIcon { text: I18n.t("auth_apikey_hint"); } }
+        }
+        TextField { text <=> Draft.client-id; }
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: I18n.t("client_secret"); color: Theme.text; font-size: Theme.font-sm; vertical-alignment: center; }
+            VerticalLayout { alignment: center; InfoIcon { text: I18n.t("api_hint"); } }
+        }
+        TextField { text <=> Draft.client-secret; password: true; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            AppButton { kind: ButtonKind.outline; compact: true; text: I18n.t("test_connection"); clicked => { Draft.test-connection(); } }
+            AppButton { kind: ButtonKind.ghost; compact: true; text: I18n.t("open_dev_console"); clicked => { Draft.open-url("https://dev.twitch.tv/console/apps"); } }
+        }
+    }
+
+    if Draft.account-message != "": Text {
+        text: Draft.account-message;
+        font-size: Theme.font-xs;
+        color: Draft.account-message-error ? Theme.error : Theme.success;
+        wrap: word-wrap;
+    }
+
+    AdvancedHeader { }
+    if Draft.show-advanced: VerticalLayout {
+        spacing: 12px;
+        padding-left: 4px;
+        SettingRow {
+            label: I18n.t("auth_mode");
+            tip: Draft.auth-mode == 0 ? I18n.t("auth_login_hint") : I18n.t("auth_apikey_hint");
+            Segmented {
+                width: 200px;
+                model: [I18n.t("auth_login"), I18n.t("auth_apikey")];
+                current-index <=> Draft.auth-mode;
+            }
+        }
+        if Draft.auth-mode == 0: SettingRow {
+            label: I18n.t("login_method");
+            tip: Draft.login-method == 0 ? I18n.t("login_browser_hint") + " (" + Draft.redirect-uri + ")" : I18n.t("login_device_hint");
+            Segmented {
+                width: 200px;
+                model: [I18n.t("login_browser"), I18n.t("login_device")];
+                current-index <=> Draft.login-method;
+            }
+        }
+    }
+}
+
+export component SettingsPanel inherits Rectangle {
+    background: Theme.overlay;
+
+    // 背面への操作を遮断
+    TouchArea { }
+
+    Rectangle {
+        width: min(root.width * 0.94, 640px);
+        height: min(root.height * 0.92, 720px);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        background: Theme.surface;
+        border-radius: Theme.radius-lg;
+        clip: true;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #0000003A;
+
+        VerticalLayout {
+            Rectangle {
+                height: 52px;
+                background: Theme.primary-light;
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 10px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: I18n.t("settings_title");
+                        font-size: Theme.font-lg;
+                        font-weight: 600;
+                        color: Theme.primary-dark;
+                        vertical-alignment: center;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton { commands: Icons.close; danger: true; clicked => { Draft.cancel(); } }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                vertical-stretch: 1;
+                Rectangle {
+                    width: 128px;
+                    background: Theme.surface-hover;
+                    VerticalLayout {
+                        padding-top: 12px;
+                        alignment: start;
+                        TabItem { text: I18n.t("tab_general"); active: Draft.tab == 0; clicked => { Draft.tab = 0; } }
+                        TabItem { text: I18n.t("tab_alarm"); active: Draft.tab == 1; clicked => { Draft.tab = 1; } }
+                        TabItem { text: I18n.t("tab_streamers"); active: Draft.tab == 2; clicked => { Draft.tab = 2; } }
+                        TabItem { text: I18n.t("tab_account"); active: Draft.tab == 3; clicked => { Draft.tab = 3; } }
+                    }
+                }
+                Rectangle { width: 1px; background: Theme.border-light; }
+
+                sv := ScrollView {
+                    horizontal-stretch: 1;
+                    content-width: self.visible-width;
+                    content-height: content.preferred-height;
+                    content := VerticalLayout {
+                        width: sv.visible-width;
+                        height: self.preferred-height;
+                        padding: 20px;
+                        alignment: start;
+                        if Draft.tab == 0: GeneralPane { }
+                        if Draft.tab == 1: AlarmPane { }
+                        if Draft.tab == 2: StreamersPane { }
+                        if Draft.tab == 3: AccountPane { }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: Theme.border-light; }
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                spacing: 8px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: Draft.error;
+                    color: Theme.error;
+                    font-size: Theme.font-xs;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+                AppButton { kind: ButtonKind.outline; text: I18n.t("cancel"); clicked => { Draft.cancel(); } }
+                AppButton { text: I18n.t("save"); clicked => { Draft.save(); } }
+            }
+        }
+    }
+}
